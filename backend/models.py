@@ -10,16 +10,25 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str
+    role: Optional[str] = "user"  # admin, master, user
 
 class User(UserBase):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     password_hash: str
-    is_admin: bool = False
+    role: str = "user"  # admin, master, user
+    parent_id: Optional[str] = None  # For master->user, admin->master hierarchy
     balance: float = 0.0
     status: str = "active"  # active, blocked
+    whatsapp_allowed: bool = True  # Admin/Master can disable
+    whatsapp_connected: bool = False  # User WhatsApp connection status
     two_fa_enabled: bool = False
     two_fa_secret: Optional[str] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
+    
+    # Legacy field for backward compatibility
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
 
 class UserLogin(BaseModel):
     username: str
