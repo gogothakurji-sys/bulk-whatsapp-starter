@@ -33,6 +33,9 @@ export const verify2FA = (otp) => api.post('/auth/verify-2fa', null, { params: {
 
 export const disable2FA = (otp) => api.post('/auth/disable-2fa', null, { params: { otp } });
 
+export const changePassword = (old_password, new_password) =>
+  api.post('/auth/change-password', null, { params: { old_password, new_password } });
+
 // Admin APIs
 export const getUsers = () => api.get('/admin/users');
 
