@@ -114,83 +114,94 @@ async function connectWhatsAppForUser(userId) {
     }
 }
 
-// Connect to WhatsApp
-async function connectToWhatsApp() {
+// API: Get QR code for user
+app.get('/qr/:userId', async (req, res) => {
+    const { userId } = req.params;
+    
+    // Check if user is allowed to connect
     try {
-        const { state, saveCreds } = await useMultiFileAuthState('./session');
-        const { version } = await fetchLatestBaileysVersion();
-        
-        sock = makeWASocket({
-            version,
-            auth: state,
-            printQRInTerminal: true,
-            logger: logger,
-            browser: ['WhatsApp Bulk Pro', 'Chrome', '10.0'],
-            defaultQueryTimeoutMs: 60000,
-        });
-
-        // Save credentials
-        sock.ev.on('creds.update', saveCreds);
-
-        // Connection updates
-        sock.ev.on('connection.update', async (update) => {
-            const { connection, lastDisconnect, qr } = update;
-            
-            if (qr) {
-                console.log('\n========================================');
-                console.log('📱 SCAN WHATSAPP QR CODE NOW!');
-                console.log('========================================\n');
-                
-                // Generate QR as image for frontend
-                try {
-                    qrCodeImage = await QRCode.toDataURL(qr);
-                    console.log('✅ QR Code generated!');
-                    console.log('👉 Access at: http://localhost:3002/qr-display');
-                } catch (err) {
-                    console.log('⚠️  QR generation error:', err.message);
-                }
-                
-                console.log('\n📱 Steps to connect:');
-                console.log('   1. Open WhatsApp on your phone');
-                console.log('   2. Go to Settings → Linked Devices');
-                console.log('   3. Tap "Link a Device"');
-                console.log('   4. Scan QR from terminal or open: http://localhost:3002/qr-display');
-                console.log('========================================\n');
-            }
-            
-            if (connection === 'close') {
-                const statusCode = lastDisconnect?.error?.output?.statusCode;
-                const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-                
-                console.log('⚠️  Connection closed. Code:', statusCode);
-                
-                if (shouldReconnect) {
-                    console.log('🔄 Reconnecting in 5 seconds...');
-                    setTimeout(() => connectToWhatsApp(), 5000);
-                } else {
-                    console.log('❌ Logged out. Restart service to get new QR.');
-                    qrCodeImage = null;
-                }
-                isConnected = false;
-            }
-            
-            if (connection === 'connecting') {
-                console.log('🔗 Connecting to WhatsApp...');
-            }
-            
-            if (connection === 'open') {
-                console.log('\n✅✅✅ WHATSAPP CONNECTED SUCCESSFULLY! ✅✅✅\n');
-                console.log('🎉 Ready to send messages!\n');
-                isConnected = true;
-                qrCodeImage = null;
-            }
-        });
-
-    } catch (error) {
-        console.error('❌ Error:', error.message);
-        setTimeout(() => connectToWhatsApp(), 5000);
+        const response = await axios.get(`${BACKEND_URL}/api/whatsapp/check-permission/${userId}`);
+        if (!response.data.allowed) {
+            return res.json({ 
+                connected: false, 
+                error: 'WhatsApp not allowed by admin/master',
+                allowed: false
+            });
+        }
+    } catch (err) {
+        console.error('Permission check failed:', err.message);
     }
-}
+    
+    // If already connected
+    if (activeSockets.has(userId)) {
+        return res.json({ connected: true });
+    }
+    
+    // If QR exists, return it
+    if (qrCodes.has(userId)) {
+        return res.json({ 
+            connected: false, 
+            qr: qrCodes.get(userId),
+            allowed: true
+        });
+    }
+    
+    // Start connection process
+    try {
+        connectWhatsAppForUser(userId);
+        
+        // Wait a bit for QR to generate
+        await delay(2000);
+        
+        if (qrCodes.has(userId)) {
+            return res.json({ 
+                connected: false, 
+                qr: qrCodes.get(userId),
+                allowed: true
+            });
+        } else {
+            return res.json({ 
+                connected: false, 
+                message: 'Generating QR...',
+                allowed: true
+            });
+        }
+    } catch (error) {
+        return res.status(500).json({ error: error.message });
+    }
+});
+
+// API: Disconnect user WhatsApp
+app.post('/disconnect/:userId', async (req, res) => {
+    const { userId } = req.params;
+    
+    if (!activeSockets.has(userId)) {
+        return res.json({ message: 'Not connected' });
+    }
+    
+    try {
+        const sock = activeSockets.get(userId);
+        await sock.logout();
+        activeSockets.delete(userId);
+        qrCodes.delete(userId);
+        
+        // Delete session folder
+        const sessionPath = `./sessions/${userId}`;
+        if (fs.existsSync(sessionPath)) {
+            fs.rmSync(sessionPath, { recursive: true, force: true });
+        }
+        
+        // Update database
+        await axios.post(`${BACKEND_URL}/api/whatsapp/update-status`, {
+            user_id: userId,
+            connected: false
+        });
+        
+        res.json({ message: 'Disconnected successfully', success: true });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
 
 // API: Send Message
 app.post('/send-message', async (req, res) => {
