@@ -131,6 +131,30 @@ const UserDashboard = ({ user, onLogout }) => {
     }
   };
 
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    
+    if (newPassword !== confirmPassword) {
+      showAlert('New passwords do not match!', 'error');
+      return;
+    }
+    
+    if (newPassword.length < 6) {
+      showAlert('Password must be at least 6 characters', 'error');
+      return;
+    }
+    
+    try {
+      await changePassword(oldPassword, newPassword);
+      showAlert('Password changed successfully! 🔒');
+      setOldPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      showAlert(err.response?.data?.detail || 'Failed to change password', 'error');
+    }
+  };
+
   return (
     <div>
       {/* Header */}
