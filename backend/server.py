@@ -5,11 +5,12 @@ from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
-from datetime import datetime, timezone
+from datetime import datetime
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+import requests
 
+# Import routes
+from routes import auth, admin, wallet, messages
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -17,58 +18,33 @@ load_dotenv(ROOT_DIR / '.env')
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client['whatsapp_bulk_db']
 
 # Create the main app without a prefix
-app = FastAPI()
+app = FastAPI(title="WhatsApp Bulk Pro Backend")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
-
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-
-class StatusCheckCreate(BaseModel):
-    client_name: str
-
-# Add your routes to the router instead of directly to app
+# Basic routes
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "WhatsApp Bulk Pro Backend Running ✅"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
+@api_router.get("/health")
+async def health():
+    return {"status": "healthy", "database": "connected"}
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+# Include feature routes
+api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
+api_router.include_router(admin.router, prefix="/admin", tags=["Admin"])
+api_router.include_router(wallet.router, prefix="/wallet", tags=["Wallet"])
+api_router.include_router(messages.router, prefix="/messages", tags=["Messages"])
 
 # Include the router in the main app
 app.include_router(api_router)
 
+# CORS middleware
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
@@ -84,6 +60,93 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Scheduler for scheduled messages
+scheduler = AsyncIOScheduler()
+
+async def process_scheduled_messages():
+    """Process pending scheduled messages"""
+    now = datetime.utcnow()
+    
+    # Find messages that are due
+    pending_messages = await db.scheduled_messages.find({
+        "status": "pending",
+        "scheduled_time": {"$lte": now.isoformat()}
+    }).to_list(100)
+    
+    for msg in pending_messages:
+        try:
+            # Check user balance
+            user = await db.users.find_one({"id": msg['user_id']})
+            if not user or user.get('balance', 0.0) < 1.0:
+                await db.scheduled_messages.update_one(
+                    {"id": msg['id']},
+                    {"$set": {"status": "failed"}}
+                )
+                continue
+            
+            # Send message
+            response = requests.post(
+                "http://localhost:3002/send-message",
+                json={
+                    "user_id": msg['user_id'],
+                    "number": msg['number'],
+                    "message": msg['message']
+                },
+                timeout=10
+            )
+            
+            if response.status_code == 200:
+                await db.scheduled_messages.update_one(
+                    {"id": msg['id']},
+                    {"$set": {"status": "sent"}}
+                )
+                logger.info(f"Scheduled message sent: {msg['id']}")
+            else:
+                await db.scheduled_messages.update_one(
+                    {"id": msg['id']},
+                    {"$set": {"status": "failed"}}
+                )
+        except Exception as e:
+            logger.error(f"Error processing scheduled message: {e}")
+            await db.scheduled_messages.update_one(
+                {"id": msg['id']},
+                {"$set": {"status": "failed"}}
+            )
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize scheduler and create admin user"""
+    # Start scheduler
+    scheduler.add_job(process_scheduled_messages, 'interval', minutes=1)
+    scheduler.start()
+    logger.info("Scheduler started")
+    
+    # Create default admin if not exists
+    admin_username = os.getenv("ADMIN_USERNAME", "gogo")
+    admin_password = os.getenv("ADMIN_PASSWORD", "Gogo@123")
+    
+    existing_admin = await db.users.find_one({"username": admin_username})
+    if not existing_admin:
+        from utils import hash_password
+        from models import User
+        
+        admin = User(
+            username=admin_username,
+            password_hash=hash_password(admin_password),
+            is_admin=True,
+            balance=0.0,
+            status="active"
+        )
+        
+        admin_dict = admin.model_dump()
+        admin_dict['created_at'] = admin_dict['created_at'].isoformat()
+        
+        await db.users.insert_one(admin_dict)
+        logger.info(f"Default admin created: {admin_username}")
+
 @app.on_event("shutdown")
-async def shutdown_db_client():
+async def shutdown_event():
+    """Shutdown scheduler and database"""
+    scheduler.shutdown()
     client.close()
+    logger.info("Application shutdown")
