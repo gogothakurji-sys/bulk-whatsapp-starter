@@ -1,21 +1,118 @@
 const express = require('express');
 const makeWASocket = require('@whiskeysockets/baileys').default;
-const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
+const { useMultiFileAuthState, DisconnectReason, Browsers } = require('@whiskeysockets/baileys');
+const qrcode = require('qrcode-terminal');
 const QRCode = require('qrcode');
 const pino = require('pino');
 const axios = require('axios');
+const fs = require('fs');
+const path = require('path');
 
 const app = express();
 app.use(express.json());
 
-let sock;
-let isConnected = false;
-let qrCodeImage = null;
+// Store active connections per user
+const activeSockets = new Map();
+const qrCodes = new Map();
 
 const logger = pino({ level: 'silent' });
+const BACKEND_URL = 'http://localhost:8001';
 
 // Delay function for anti-ban
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+// Connect WhatsApp for specific user
+async function connectWhatsAppForUser(userId) {
+    try {
+        const sessionPath = `./sessions/${userId}`;
+        
+        // Create session directory if not exists
+        if (!fs.existsSync(sessionPath)) {
+            fs.mkdirSync(sessionPath, { recursive: true });
+        }
+        
+        const { state, saveCreds } = await useMultiFileAuthState(sessionPath);
+        
+        const sock = makeWASocket({
+            auth: state,
+            printQRInTerminal: false,
+            logger: logger,
+            browser: Browsers.ubuntu('Chrome'),
+            connectTimeoutMs: 60000,
+            defaultQueryTimeoutMs: undefined,
+            keepAliveIntervalMs: 10000,
+            getMessage: async () => { return { conversation: 'Hi' } }
+        });
+
+        sock.ev.on('creds.update', saveCreds);
+
+        sock.ev.on('connection.update', async (update) => {
+            const { connection, lastDisconnect, qr } = update;
+            
+            if (qr) {
+                console.log(`📱 QR Code generated for user: ${userId}`);
+                
+                // Generate QR code image
+                try {
+                    const qrImage = await QRCode.toDataURL(qr);
+                    qrCodes.set(userId, qrImage);
+                } catch (err) {
+                    console.error('QR generation error:', err);
+                }
+            }
+            
+            if (connection === 'close') {
+                const statusCode = lastDisconnect?.error?.output?.statusCode;
+                const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+                
+                console.log(`⚠️  User ${userId} connection closed. Code:`, statusCode);
+                
+                // Update database
+                try {
+                    await axios.post(`${BACKEND_URL}/api/whatsapp/update-status`, {
+                        user_id: userId,
+                        connected: false
+                    });
+                } catch (err) {
+                    console.error('Failed to update DB:', err.message);
+                }
+                
+                activeSockets.delete(userId);
+                qrCodes.delete(userId);
+                
+                if (shouldReconnect) {
+                    console.log(`🔄 Auto-reconnecting user ${userId} in 5s...`);
+                    setTimeout(() => connectWhatsAppForUser(userId), 5000);
+                }
+            }
+            
+            if (connection === 'connecting') {
+                console.log(`🔗 User ${userId} connecting...`);
+            }
+            
+            if (connection === 'open') {
+                console.log(`✅ User ${userId} WhatsApp connected!`);
+                activeSockets.set(userId, sock);
+                qrCodes.delete(userId);
+                
+                // Update database
+                try {
+                    await axios.post(`${BACKEND_URL}/api/whatsapp/update-status`, {
+                        user_id: userId,
+                        connected: true
+                    });
+                } catch (err) {
+                    console.error('Failed to update DB:', err.message);
+                }
+            }
+        });
+
+        return sock;
+    } catch (error) {
+        console.error(`❌ Error connecting user ${userId}:`, error.message);
+        throw error;
+    }
+}
 
 // Connect to WhatsApp
 async function connectToWhatsApp() {
