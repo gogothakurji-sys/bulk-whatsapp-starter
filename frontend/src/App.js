@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import Login from './components/Login.jsx';
 import AdminDashboard from './components/AdminDashboard.jsx';
 import UserDashboard from './components/UserDashboard.jsx';
+import MasterDashboard from './components/MasterDashboard.jsx';
 import './theme.css';
 
 function App() {
@@ -50,15 +51,7 @@ function App() {
   if (role === 'admin') {
     return <AdminDashboard user={user} onLogout={handleLogout} />;
   } else if (role === 'master') {
-    // TODO: Master dashboard coming soon
-    return (
-      <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <h1>Master Dashboard Coming Soon! 🚀</h1>
-        <p>Role: {role}</p>
-        <p>Username: {user.username}</p>
-        <button className="btn-primary" onClick={handleLogout}>Logout</button>
-      </div>
-    );
+    return <MasterDashboard user={user} onLogout={handleLogout} />;
   } else {
     return <UserDashboard user={user} onLogout={handleLogout} />;
   }
