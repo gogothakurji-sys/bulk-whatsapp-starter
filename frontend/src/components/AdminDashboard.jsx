@@ -334,11 +334,14 @@ const AdminDashboard = ({ user, onLogout }) => {
                       </span>
                     </td>
                     <td style={{ padding: '0.75rem' }}>{u.phone || '-'}</td>
-                    <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: 'bold', color: '#0056d2' }}>₹{u.balance.toFixed(2)}</td>
+                    <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: 'bold', color: '#0056d2' }}>₹{u.balance?.toFixed(2) || '0.00'}</td>
                     <td style={{ padding: '0.75rem', textAlign: 'center' }}>
                       <span className={`badge badge-${u.status === 'active' ? 'active' : 'blocked'}`}>
                         {u.status}
                       </span>
+                    </td>
+                    <td style={{ padding: '0.75rem', textAlign: 'center' }}>
+                      {u.whatsapp_connected ? '🟢' : '⚪'}
                     </td>
                     <td style={{ padding: '0.75rem', textAlign: 'center' }}>
                       {u.two_fa_enabled ? '✅' : '❌'}
