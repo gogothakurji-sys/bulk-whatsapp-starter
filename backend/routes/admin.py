@@ -208,7 +208,8 @@ async def get_dashboard_stats(authorization: Optional[str] = Header(None), db: A
     )
 
 @router.post("/reset-password")
-async def reset_password(user_id: str, new_password: str, admin: dict = authorization=Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def reset_password(user_id: str, new_password: str, authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+    admin = await require_admin(authorization, db)
     user = await db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
