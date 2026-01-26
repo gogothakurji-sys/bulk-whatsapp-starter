@@ -263,176 +263,19 @@ app.get('/health', (req, res) => {
     });
 });
 
-// API: Display QR Code (HTML page)
-app.get('/qr-display', (req, res) => {
-    if (qrCodeImage) {
-        res.send(`
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>WhatsApp QR Code</title>
-                <style>
-                    body {
-                        font-family: Arial, sans-serif;
-                        display: flex;
-                        flex-direction: column;
-                        align-items: center;
-                        justify-content: center;
-                        min-height: 100vh;
-                        margin: 0;
-                        background: linear-gradient(135deg, #0056d2 0%, #ffd700 100%);
-                    }
-                    .container {
-                        background: white;
-                        padding: 2rem;
-                        border-radius: 1rem;
-                        box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-                        text-align: center;
-                    }
-                    h1 {
-                        color: #0056d2;
-                        margin-bottom: 1rem;
-                    }
-                    img {
-                        max-width: 400px;
-                        border: 5px solid #ffd700;
-                        border-radius: 1rem;
-                        padding: 1rem;
-                        background: white;
-                    }
-                    .steps {
-                        margin-top: 1.5rem;
-                        text-align: left;
-                        background: #f0f0f0;
-                        padding: 1rem;
-                        border-radius: 0.5rem;
-                    }
-                    .steps li {
-                        margin: 0.5rem 0;
-                    }
-                </style>
-            </head>
-            <body>
-                <div class="container">
-                    <h1>📱 Scan WhatsApp QR Code</h1>
-                    <img src="${qrCodeImage}" alt="WhatsApp QR Code"/>
-                    <div class="steps">
-                        <h3>Steps to connect:</h3>
-                        <ol>
-                            <li>Open WhatsApp on your phone</li>
-                            <li>Go to <strong>Settings → Linked Devices</strong></li>
-                            <li>Tap <strong>"Link a Device"</strong></li>
-                            <li>Scan this QR code</li>
-                        </ol>
-                    </div>
-                    <p style="margin-top: 1rem; color: #666;">
-                        Page will auto-refresh every 5 seconds
-                    </p>
-                </div>
-                <script>
-                    setTimeout(() => location.reload(), 5000);
-                </script>
-            </body>
-            </html>
-        `);
-    } else if (isConnected) {
-        res.send(`
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>WhatsApp Connected</title>
-                <style>
-                    body {
-                        font-family: Arial;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        min-height: 100vh;
-                        background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
-                        color: white;
-                        text-align: center;
-                    }
-                    h1 { font-size: 3rem; }
-                </style>
-            </head>
-            <body>
-                <div>
-                    <h1>✅ WhatsApp Connected!</h1>
-                    <p style="font-size: 1.5rem;">Ready to send messages</p>
-                </div>
-            </body>
-            </html>
-        `);
-    } else {
-        res.send(`
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <title>Waiting for QR</title>
-                <style>
-                    body {
-                        font-family: Arial;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        min-height: 100vh;
-                        background: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%);
-                        color: white;
-                        text-align: center;
-                    }
-                </style>
-            </head>
-            <body>
-                <div>
-                    <h1>⏳ Generating QR Code...</h1>
-                    <p>Please wait, refreshing in 3 seconds...</p>
-                </div>
-                <script>
-                    setTimeout(() => location.reload(), 3000);
-                </script>
-            </body>
-            </html>
-        `);
-    }
-});
+// Create sessions directory
+if (!fs.existsSync('./sessions')) {
+    fs.mkdirSync('./sessions', { recursive: true });
+}
 
-// API: Get QR as JSON
-app.get('/qr', (req, res) => {
-    if (qrCodeImage) {
-        res.json({ qr: qrCodeImage, connected: false });
-    } else if (isConnected) {
-        res.json({ connected: true, message: 'WhatsApp connected' });
-    } else {
-        res.json({ connected: false, message: 'Generating QR...' });
-    }
-});
-
-// API: Status
-app.get('/status', (req, res) => {
-    res.json({ 
-        connected: isConnected,
-        has_qr: !!qrCodeImage,
-        qr_url: qrCodeImage ? 'http://localhost:3002/qr-display' : null
-    });
-});
-
-// API: Health
-app.get('/health', (req, res) => {
-    res.json({ 
-        status: 'healthy', 
-        whatsapp: isConnected ? 'connected' : 'disconnected'
-    });
-});
-
-// Start
-console.log('\n🚀 WhatsApp Bulk Pro Service Starting...\n');
-connectToWhatsApp();
-
+// Start Express server
 const PORT = 3002;
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`✅ Service running on port ${PORT}`);
-    console.log(`\n📡 Endpoints:`);
-    console.log(`   🌐 http://localhost:3002/qr-display - View QR Code`);
-    console.log(`   📊 http://localhost:3002/status - Connection status`);
-    console.log(`   📱 http://localhost:3002/send-message - Send message\n`);
+    console.log(`\n✅ Multi-User WhatsApp Service running on port ${PORT}`);
+    console.log(`📡 Endpoints:`);
+    console.log(`   - GET  /qr/:userId - Get QR code for user`);
+    console.log(`   - POST /disconnect/:userId - Disconnect user`);
+    console.log(`   - GET  /status/:userId - Check user status`);
+    console.log(`   - POST /send-message - Send message`);
+    console.log(`\n🔥 Ready for multi-user WhatsApp connections!\n`);
 });
