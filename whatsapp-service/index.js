@@ -123,17 +123,7 @@ app.post('/send-message', async (req, res) => {
         // Send message
         await sock.sendMessage(jid, { text: message });
         
-        // Deduct balance
-        try {
-            await axios.post('http://localhost:8001/api/wallet/deduct', {
-                user_id: user_id,
-                amount: 1.0,
-                description: `Message to ${number}`
-            });
-            console.log(`✅ Message sent to ${number} | User: ${user_id}`);
-        } catch (err) {
-            console.log(`⚠️  Balance deduction failed: ${err.message}`);
-        }
+        console.log(`✅ Message sent to ${number} | User: ${user_id}`);
         
         res.json({ status: 'sent', message: 'Message sent successfully ✅' });
     } catch (err) {
