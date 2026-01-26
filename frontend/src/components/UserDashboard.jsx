@@ -404,43 +404,91 @@ const UserDashboard = ({ user, onLogout }) => {
           <div className="card">
             <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: '#0056d2' }}>Security Settings</h3>
             
-            {!user.two_fa_enabled ? (
-              <div>
-                <p style={{ marginBottom: '1rem', color: '#6b7280' }}>
-                  Two-Factor Authentication (2FA) adds an extra layer of security to your account.
-                </p>
-                {!show2FASetup ? (
-                  <button className="btn-primary" onClick={handleEnable2FA}>
-                    Enable 2FA
-                  </button>
-                ) : (
-                  <div>
-                    <div style={{ marginBottom: '1rem' }}>
-                      <p style={{ fontWeight: '600', marginBottom: '0.5rem' }}>Scan QR Code with Authenticator App:</p>
-                      {qrCode && <img src={qrCode} alt="2FA QR Code" style={{ maxWidth: '300px' }} />}
-                    </div>
-                    <div style={{ marginBottom: '1rem' }}>
-                      <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '600' }}>Enter OTP to Verify</label>
-                      <input
-                        className="input"
-                        type="text"
-                        placeholder="6-digit code"
-                        maxLength="6"
-                        value={otp}
-                        onChange={(e) => setOtp(e.target.value)}
-                      />
-                    </div>
-                    <button className="btn-primary" onClick={handleVerify2FA}>
-                      Verify & Enable 2FA
+            {/* Change Password Section */}
+            <div style={{ marginBottom: '2rem', padding: '1.5rem', background: '#f9fafb', borderRadius: '0.75rem' }}>
+              <h4 style={{ fontSize: '1.125rem', fontWeight: 'bold', marginBottom: '1rem', color: '#0056d2' }}>Change Password</h4>
+              <form onSubmit={handleChangePassword}>
+                <div style={{ marginBottom: '1rem' }}>
+                  <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '600' }}>Current Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    placeholder="Enter current password"
+                    value={oldPassword}
+                    onChange={(e) => setOldPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <div style={{ marginBottom: '1rem' }}>
+                  <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '600' }}>New Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    placeholder="Enter new password (min 6 characters)"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    minLength="6"
+                  />
+                </div>
+                <div style={{ marginBottom: '1rem' }}>
+                  <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '600' }}>Confirm New Password</label>
+                  <input
+                    className="input"
+                    type="password"
+                    placeholder="Re-enter new password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                  />
+                </div>
+                <button className="btn-primary" type="submit">
+                  Change Password
+                </button>
+              </form>
+            </div>
+            
+            {/* 2FA Section */}
+            <div style={{ marginBottom: '2rem' }}>
+              <h4 style={{ fontSize: '1.125rem', fontWeight: 'bold', marginBottom: '1rem', color: '#0056d2' }}>Two-Factor Authentication (2FA)</h4>
+              {!user.two_fa_enabled ? (
+                <div>
+                  <p style={{ marginBottom: '1rem', color: '#6b7280' }}>
+                    Two-Factor Authentication (2FA) adds an extra layer of security to your account.
+                  </p>
+                  {!show2FASetup ? (
+                    <button className="btn-primary" onClick={handleEnable2FA}>
+                      Enable 2FA
                     </button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="alert alert-success">
-                <p>✅ Two-Factor Authentication is enabled on your account</p>
-              </div>
-            )}
+                  ) : (
+                    <div>
+                      <div style={{ marginBottom: '1rem' }}>
+                        <p style={{ fontWeight: '600', marginBottom: '0.5rem' }}>Scan QR Code with Authenticator App:</p>
+                        {qrCode && <img src={qrCode} alt="2FA QR Code" style={{ maxWidth: '300px' }} />}
+                      </div>
+                      <div style={{ marginBottom: '1rem' }}>
+                        <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '600' }}>Enter OTP to Verify</label>
+                        <input
+                          className="input"
+                          type="text"
+                          placeholder="6-digit code"
+                          maxLength="6"
+                          value={otp}
+                          onChange={(e) => setOtp(e.target.value)}
+                        />
+                      </div>
+                      <button className="btn-primary" onClick={handleVerify2FA}>
+                        Verify & Enable 2FA
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="alert alert-success">
+                  <p>✅ Two-Factor Authentication is enabled on your account</p>
+                </div>
+              )}
+            </div>
 
             {/* Wallet Logs */}
             <div style={{ marginTop: '2rem' }}>
