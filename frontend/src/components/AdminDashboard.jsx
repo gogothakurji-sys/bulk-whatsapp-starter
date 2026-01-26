@@ -2,7 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { getUsers, toggleBlock, updateBalance, getDashboardStats, createUser, createMaster, resetPassword } from '../utils/api';
 import { sendMessage, bulkSendMessages } from '../utils/api';
 import WhatsAppConnect from './WhatsAppConnect.jsx';
+import axios from 'axios';
 import '../theme.css';
+
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 
 const AdminDashboard = ({ user, onLogout }) => {
   const [users, setUsers] = useState([]);
