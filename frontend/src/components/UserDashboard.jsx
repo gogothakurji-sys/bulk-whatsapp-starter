@@ -186,6 +186,11 @@ const UserDashboard = ({ user, onLogout }) => {
         {activeTab === 'send' && (
           <div className="card">
             <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: '#0056d2' }}>Send Message</h3>
+            
+            <div className="alert alert-info" style={{ marginBottom: '1.5rem' }}>
+              <strong>⚠️ Important:</strong> WhatsApp must be connected first! Check the "WhatsApp Connect" card above. If not connected, messages will fail.
+            </div>
+            
             <form onSubmit={handleSendMessage}>
               <div style={{ marginBottom: '1rem' }}>
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '600' }}>Phone Number</label>
@@ -197,6 +202,9 @@ const UserDashboard = ({ user, onLogout }) => {
                   required
                   disabled={loading}
                 />
+                <p style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.25rem' }}>
+                  Format: Country code + number (e.g., 919876543210)
+                </p>
               </div>
               <div style={{ marginBottom: '1rem' }}>
                 <label style={{ display: 'block', marginBottom: '0.5rem', fontWeight: '600' }}>Message</label>
@@ -214,6 +222,11 @@ const UserDashboard = ({ user, onLogout }) => {
               <button className="btn-primary" type="submit" disabled={loading || balance < 1}>
                 {loading ? 'Sending...' : `Send Message (₹1)`}
               </button>
+              {balance < 1 && (
+                <p style={{ color: '#ef4444', marginTop: '0.5rem', fontSize: '0.875rem' }}>
+                  ⚠️ Insufficient balance! Contact admin to add balance.
+                </p>
+              )}
             </form>
           </div>
         )}
