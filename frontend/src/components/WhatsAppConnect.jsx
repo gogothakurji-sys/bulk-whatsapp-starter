@@ -2,6 +2,9 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import '../theme.css';
 
+const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
+const API = `${BACKEND_URL}/api`;
+
 const WhatsAppConnect = () => {
   const [qrCode, setQrCode] = useState(null);
   const [connected, setConnected] = useState(false);
@@ -9,7 +12,7 @@ const WhatsAppConnect = () => {
 
   const checkStatus = async () => {
     try {
-      const response = await axios.get('http://localhost:3002/qr');
+      const response = await axios.get(`${API}/whatsapp/qr`);
       
       if (response.data.connected) {
         setConnected(true);
