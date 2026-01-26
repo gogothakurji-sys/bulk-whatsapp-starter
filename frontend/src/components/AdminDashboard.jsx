@@ -160,6 +160,34 @@ const AdminDashboard = ({ user, onLogout }) => {
 
         {/* Actions */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
+          {/* Send Message */}
+          <div className="card card-golden">
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: '#0056d2' }}>Send Message (Admin)</h3>
+            <form onSubmit={handleSendAdminMessage}>
+              <input
+                className="input"
+                style={{ marginBottom: '0.5rem' }}
+                placeholder="Phone Number (919876543210)"
+                value={messageNumber}
+                onChange={(e) => setMessageNumber(e.target.value)}
+                required
+              />
+              <textarea
+                className="input"
+                style={{ marginBottom: '0.5rem', resize: 'vertical' }}
+                rows="3"
+                placeholder="Message"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                required
+              ></textarea>
+              <button className="btn-primary" style={{ width: '100%' }}>Send Message</button>
+            </form>
+            <p style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.5rem' }}>
+              Admin can send messages directly (no balance deduction)
+            </p>
+          </div>
+
           {/* Create User */}
           <div className="card card-golden">
             <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: '#0056d2' }}>Create New User</h3>
