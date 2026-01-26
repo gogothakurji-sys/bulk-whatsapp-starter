@@ -103,7 +103,7 @@ async def create_user(user_data: UserCreate, is_admin: bool = False, authorizati
     return {"message": "User created successfully", "user_id": user.id}
 
 @router.post("/toggle-block")
-async def toggle_block(user_id: str, admin: dict = Depends(verify_admin), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def toggle_block(user_id: str, admin: dict = authorization=Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
     user = await db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -127,7 +127,7 @@ async def toggle_block(user_id: str, admin: dict = Depends(verify_admin), db: As
     return {"username": user['username'], "status": new_status}
 
 @router.post("/update-balance")
-async def update_balance(update: WalletUpdate, admin: dict = Depends(verify_admin), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def update_balance(update: WalletUpdate, admin: dict = authorization=Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
     user = await db.users.find_one({"id": update.user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -172,7 +172,7 @@ async def update_balance(update: WalletUpdate, admin: dict = Depends(verify_admi
     return {"balance": new_balance, "message": f"Balance {update.action}ed successfully"}
 
 @router.get("/stats")
-async def get_dashboard_stats(admin: dict = Depends(verify_admin), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def get_dashboard_stats(admin: dict = authorization=Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
     from datetime import datetime, timedelta
     
     total_users = await db.users.count_documents({})
@@ -204,7 +204,7 @@ async def get_dashboard_stats(admin: dict = Depends(verify_admin), db: AsyncIOMo
     )
 
 @router.post("/reset-password")
-async def reset_password(user_id: str, new_password: str, admin: dict = Depends(verify_admin), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def reset_password(user_id: str, new_password: str, admin: dict = authorization=Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
     user = await db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
