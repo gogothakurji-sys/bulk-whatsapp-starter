@@ -39,10 +39,18 @@ class UserResponse(BaseModel):
     id: str
     username: str
     phone: Optional[str]
-    is_admin: bool
+    role: str
+    parent_id: Optional[str]
     balance: float
     status: str
+    whatsapp_allowed: bool
+    whatsapp_connected: bool
     two_fa_enabled: bool
+    
+    # Legacy field for backward compatibility
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
 
 # Wallet Models
 class WalletLog(BaseModel):
