@@ -308,17 +308,31 @@ const AdminDashboard = ({ user, onLogout }) => {
               <thead>
                 <tr style={{ borderBottom: '2px solid #e5e7eb' }}>
                   <th style={{ padding: '0.75rem', textAlign: 'left' }}>Username</th>
+                  <th style={{ padding: '0.75rem', textAlign: 'left' }}>Role</th>
                   <th style={{ padding: '0.75rem', textAlign: 'left' }}>Phone</th>
                   <th style={{ padding: '0.75rem', textAlign: 'right' }}>Balance</th>
                   <th style={{ padding: '0.75rem', textAlign: 'center' }}>Status</th>
+                  <th style={{ padding: '0.75rem', textAlign: 'center' }}>WhatsApp</th>
                   <th style={{ padding: '0.75rem', textAlign: 'center' }}>2FA</th>
                   <th style={{ padding: '0.75rem', textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {users.filter(u => !u.is_admin).map((u) => (
+                {users.map((u) => (
                   <tr key={u.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
                     <td style={{ padding: '0.75rem' }}>{u.username}</td>
+                    <td style={{ padding: '0.75rem' }}>
+                      <span style={{ 
+                        padding: '0.25rem 0.5rem', 
+                        borderRadius: '0.25rem',
+                        fontSize: '0.75rem',
+                        fontWeight: 'bold',
+                        background: u.role === 'admin' ? '#ffd700' : u.role === 'master' ? '#0056d2' : '#10b981',
+                        color: u.role === 'admin' ? '#000' : '#fff'
+                      }}>
+                        {u.role?.toUpperCase() || 'USER'}
+                      </span>
+                    </td>
                     <td style={{ padding: '0.75rem' }}>{u.phone || '-'}</td>
                     <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: 'bold', color: '#0056d2' }}>₹{u.balance.toFixed(2)}</td>
                     <td style={{ padding: '0.75rem', textAlign: 'center' }}>
