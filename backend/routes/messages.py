@@ -45,6 +45,28 @@ async def send_message(message_data: MessageCreate, user: dict = Depends(get_cur
     if user.get('balance', 0.0) < 1.0:
         raise HTTPException(status_code=400, detail="Insufficient balance")
     
+    # First deduct balance
+    current_balance = user.get('balance', 0.0)
+    new_balance = current_balance - 1.0
+    await db.users.update_one(
+        {"id": user['id']},
+        {"$set": {"balance": new_balance}}
+    )
+    
+    # Log wallet transaction
+    from models import WalletLog
+    wallet_log = WalletLog(
+        user_id=user['id'],
+        amount=1.0,
+        type="deduct",
+        description=f"Message to {message_data.number}"
+    )
+    wallet_dict = wallet_log.model_dump()
+    wallet_dict['timestamp'] = wallet_dict['timestamp'].isoformat()
+    await db.wallet_logs.insert_one(wallet_dict)
+    
+    # Now try to send message
+    status = "sent"
     try:
         # Send to WhatsApp service
         response = requests.post(
@@ -57,15 +79,13 @@ async def send_message(message_data: MessageCreate, user: dict = Depends(get_cur
             timeout=10
         )
         
-        if response.status_code == 200:
-            status = "sent"
-        else:
+        if response.status_code != 200:
             status = "failed"
     except Exception as e:
         status = "failed"
         print(f"Error sending message: {e}")
     
-    # Log message
+    # Log message with correct status
     message_log = MessageLog(
         user_id=user['id'],
         number=message_data.number,
@@ -80,13 +100,17 @@ async def send_message(message_data: MessageCreate, user: dict = Depends(get_cur
     activity = ActivityLog(
         user_id=user['id'],
         action="send_message",
-        details=f"Message to {message_data.number}"
+        details=f"Message to {message_data.number} - Status: {status}"
     )
     activity_dict = activity.model_dump()
     activity_dict['timestamp'] = activity_dict['timestamp'].isoformat()
     await db.activity_logs.insert_one(activity_dict)
     
-    return {"status": status, "message": "Message sent" if status == "sent" else "Failed to send message"}
+    return {
+        "status": status, 
+        "message": "Message sent successfully!" if status == "sent" else "Failed to send message",
+        "balance": new_balance
+    }
 
 @router.post("/bulk-send")
 async def bulk_send(file: UploadFile = File(...), user: dict = Depends(get_current_user), db: AsyncIOMotorDatabase = Depends(get_db)):
