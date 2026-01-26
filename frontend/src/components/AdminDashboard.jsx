@@ -82,6 +82,19 @@ const AdminDashboard = ({ user, onLogout }) => {
     }
   };
 
+  const handleCreateMaster = async (e) => {
+    e.preventDefault();
+    try {
+      await createMaster(newMaster.username, newMaster.password, newMaster.phone);
+      showAlert('Master created successfully! ✅');
+      setNewMaster({ username: '', password: '', phone: '' });
+      setShowCreateMaster(false);
+      fetchData();
+    } catch (err) {
+      showAlert(err.response?.data?.detail || 'Failed to create master', 'error');
+    }
+  };
+
   const handleBulkUpload = async (e) => {
     e.preventDefault();
     if (!bulkFile) return;
