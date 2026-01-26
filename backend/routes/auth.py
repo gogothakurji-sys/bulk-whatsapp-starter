@@ -75,7 +75,12 @@ async def login(credentials: UserLogin, db: AsyncIOMotorDatabase = Depends(get_d
     
     # Create access token
     access_token = create_access_token(
-        data={"sub": user_doc['username'], "user_id": user_doc['id'], "is_admin": user_doc.get('is_admin', False)}
+        data={
+            "sub": user_doc['username'], 
+            "user_id": user_doc['id'], 
+            "role": user_doc.get('role', 'user'),
+            "is_admin": user_doc.get('role') == 'admin'  # Backward compatibility
+        }
     )
     
     # Log activity
@@ -94,9 +99,12 @@ async def login(credentials: UserLogin, db: AsyncIOMotorDatabase = Depends(get_d
         "user": {
             "id": user_doc['id'],
             "username": user_doc['username'],
-            "is_admin": user_doc.get('is_admin', False),
+            "role": user_doc.get('role', 'user'),
+            "is_admin": user_doc.get('role') == 'admin',  # Backward compatibility
             "balance": user_doc.get('balance', 0.0),
-            "two_fa_enabled": user_doc.get('two_fa_enabled', False)
+            "two_fa_enabled": user_doc.get('two_fa_enabled', False),
+            "whatsapp_allowed": user_doc.get('whatsapp_allowed', True),
+            "whatsapp_connected": user_doc.get('whatsapp_connected', False)
         }
     }
 
