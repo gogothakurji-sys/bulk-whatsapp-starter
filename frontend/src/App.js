@@ -44,11 +44,24 @@ function App() {
     return <Login onLogin={handleLogin} />;
   }
 
-  return user.is_admin ? (
-    <AdminDashboard user={user} onLogout={handleLogout} />
-  ) : (
-    <UserDashboard user={user} onLogout={handleLogout} />
-  );
+  // Role-based dashboard routing
+  const role = user.role || (user.is_admin ? 'admin' : 'user');
+  
+  if (role === 'admin') {
+    return <AdminDashboard user={user} onLogout={handleLogout} />;
+  } else if (role === 'master') {
+    // TODO: Master dashboard coming soon
+    return (
+      <div style={{ padding: '2rem', textAlign: 'center' }}>
+        <h1>Master Dashboard Coming Soon! 🚀</h1>
+        <p>Role: {role}</p>
+        <p>Username: {user.username}</p>
+        <button className="btn-primary" onClick={handleLogout}>Logout</button>
+      </div>
+    );
+  } else {
+    return <UserDashboard user={user} onLogout={handleLogout} />;
+  }
 }
 
 export default App;
