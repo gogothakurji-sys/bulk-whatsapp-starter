@@ -175,6 +175,48 @@ const AdminDashboard = ({ user, onLogout }) => {
 
         {/* Actions */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
+          {/* Create Master */}
+          <div className="card" style={{ borderLeft: '5px solid #ffd700' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: '#ffd700' }}>👔 Create Master</h3>
+            {!showCreateMaster ? (
+              <button className="btn-primary" onClick={() => setShowCreateMaster(true)}>+ Create Master</button>
+            ) : (
+              <form onSubmit={handleCreateMaster}>
+                <input
+                  className="input"
+                  style={{ marginBottom: '0.5rem' }}
+                  placeholder="Username"
+                  value={newMaster.username}
+                  onChange={(e) => setNewMaster({ ...newMaster, username: e.target.value })}
+                  required
+                />
+                <input
+                  className="input"
+                  style={{ marginBottom: '0.5rem' }}
+                  type="password"
+                  placeholder="Password"
+                  value={newMaster.password}
+                  onChange={(e) => setNewMaster({ ...newMaster, password: e.target.value })}
+                  required
+                />
+                <input
+                  className="input"
+                  style={{ marginBottom: '0.5rem' }}
+                  placeholder="Phone (optional)"
+                  value={newMaster.phone}
+                  onChange={(e) => setNewMaster({ ...newMaster, phone: e.target.value })}
+                />
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button type="submit" className="btn-primary" style={{ flex: 1 }}>Create Master</button>
+                  <button type="button" className="btn-secondary" onClick={() => setShowCreateMaster(false)}>Cancel</button>
+                </div>
+                <p style={{ fontSize: '0.75rem', color: '#6b7280', marginTop: '0.5rem' }}>
+                  Master: ₹0 balance, Can create users
+                </p>
+              </form>
+            )}
+          </div>
+
           {/* Send Message */}
           <div className="card card-golden">
             <h3 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '1rem', color: '#0056d2' }}>Send Message (Admin)</h3>
