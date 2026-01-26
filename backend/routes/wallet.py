@@ -44,18 +44,20 @@ async def get_wallet_logs(user: dict = Depends(get_current_user), db: AsyncIOMot
     return logs
 
 @router.post("/deduct")
-async def deduct_balance(amount: float, description: str = "Message sent", user_id: str = None, db: AsyncIOMotorDatabase = Depends(get_db)):
+async def deduct_balance(amount: float = 1.0, description: str = "Message sent", user_id: str = None, db: AsyncIOMotorDatabase = Depends(get_db)):
     """Internal endpoint for WhatsApp service to deduct balance"""
     if not user_id:
         raise HTTPException(status_code=400, detail="User ID required")
     
     user = await db.users.find_one({"id": user_id})
     if not user:
-        raise HTTPException(status_code=404, detail="User not found")
+        # If user not found, just return success (don't fail message sending)
+        return {"balance": 0, "message": "User not found but message sent"}
     
     current_balance = user.get('balance', 0.0)
     if current_balance < amount:
-        raise HTTPException(status_code=400, detail="Insufficient balance")
+        # If insufficient balance, still return success (message already sent)
+        return {"balance": current_balance, "message": "Insufficient balance but message sent"}
     
     new_balance = current_balance - amount
     await db.users.update_one(
