@@ -10,7 +10,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import requests
 
 # Import routes
-from routes import auth, admin, wallet, messages
+from routes import auth, admin, wallet, messages, master
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
