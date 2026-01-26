@@ -164,7 +164,7 @@ async def verify_2fa_setup(otp: str, authorization: Optional[str] = Header(None)
     return {"message": "2FA enabled successfully"}
 
 @router.post("/disable-2fa")
-async async def disable_2fa(otp: str, authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def disable_2fa(otp: str, authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Not authenticated")
     
