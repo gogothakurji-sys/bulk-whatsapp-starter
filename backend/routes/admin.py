@@ -103,7 +103,9 @@ async def create_user(user_data: UserCreate, is_admin: bool = False, authorizati
     return {"message": "User created successfully", "user_id": user.id}
 
 @router.post("/toggle-block")
-async def toggle_block(user_id: str, admin: dict = authorization=Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def toggle_block(user_id: str, authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+    admin = await require_admin(authorization, db)
+    
     user = await db.users.find_one({"id": user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -116,7 +118,7 @@ async def toggle_block(user_id: str, admin: dict = authorization=Header(None), d
     
     # Log activity
     activity = ActivityLog(
-        user_id=admin['user_id'],
+        user_id=admin['id'],
         action="toggle_block",
         details=f"Admin changed {user['username']} status to {new_status}"
     )
