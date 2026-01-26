@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getBalance, getWalletLogs, sendMessage, getMessageHistory, scheduleMessage, getScheduledMessages, bulkSendMessages, enable2FA, verify2FA } from '../utils/api';
+import { getBalance, getWalletLogs, sendMessage, getMessageHistory, scheduleMessage, getScheduledMessages, bulkSendMessages, enable2FA, verify2FA, changePassword } from '../utils/api';
 import WhatsAppConnect from './WhatsAppConnect.jsx';
 import '../theme.css';
 
@@ -17,6 +17,10 @@ const UserDashboard = ({ user, onLogout }) => {
   const [show2FASetup, setShow2FASetup] = useState(false);
   const [qrCode, setQrCode] = useState('');
   const [otp, setOtp] = useState('');
+  
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState(null);
