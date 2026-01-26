@@ -188,3 +188,29 @@ async def disable_2fa(otp: str, authorization: Optional[str] = Header(None), db:
     )
     
     return {"message": "2FA disabled successfully"}
+
+@router.post("/change-password")
+async def change_password_authenticated(old_password: str, new_password: str, authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    from utils import verify_token
+    token = authorization.replace("Bearer ", "")
+    payload = verify_token(token)
+    if not payload:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    user_id = payload.get('user_id')
+    user_doc = await db.users.find_one({"id": user_id})
+    if not user_doc:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    if not verify_password(old_password, user_doc['password_hash']):
+        raise HTTPException(status_code=401, detail="Invalid old password")
+    
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"password_hash": hash_password(new_password)}}
+    )
+    
+    return {"message": "Password changed successfully"}
