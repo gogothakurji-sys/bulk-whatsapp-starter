@@ -123,6 +123,24 @@ const AdminDashboard = ({ user, onLogout }) => {
     }
   };
 
+  const handleToggleWhatsAppAccess = async (userId, currentStatus) => {
+    try {
+      const token = localStorage.getItem('token');
+      await axios.post(
+        `${BACKEND_URL}/api/admin/toggle-whatsapp`,
+        null,
+        {
+          params: { user_id: userId, allowed: !currentStatus },
+          headers: { Authorization: `Bearer ${token}` }
+        }
+      );
+      showAlert(`WhatsApp ${!currentStatus ? 'enabled' : 'disabled'} for user`);
+      fetchData();
+    } catch (err) {
+      showAlert('Failed to toggle WhatsApp', 'error');
+    }
+  };
+
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
