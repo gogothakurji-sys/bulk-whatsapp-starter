@@ -211,19 +211,20 @@ app.post('/send-message', async (req, res) => {
         return res.status(400).json({ error: 'user_id, number & message required' });
     }
     
-    if (!isConnected || !sock) {
+    if (!activeSockets.has(user_id)) {
         return res.status(503).json({ 
-            error: 'WhatsApp not connected', 
-            qr_url: 'http://localhost:3002/qr-display',
-            message: 'Please scan QR code first' 
+            error: 'WhatsApp not connected',
+            message: 'Please connect WhatsApp first'
         });
     }
 
     try {
-        // Anti-ban delay
-        await delay(Math.floor(Math.random() * 2000) + 2000);
+        const sock = activeSockets.get(user_id);
         
-        // Format number
+        // Anti-ban delay
+        await delay(Math.floor(Math.random() * 3000) + 2000);
+        
+        // Format WhatsApp JID
         const jid = number.includes('@s.whatsapp.net') 
             ? number 
             : number.replace(/[^0-9]/g, '') + '@s.whatsapp.net';
@@ -235,9 +236,31 @@ app.post('/send-message', async (req, res) => {
         
         res.json({ status: 'sent', message: 'Message sent successfully ✅' });
     } catch (err) {
-        console.error('❌ Send error:', err.message);
-        res.status(500).json({ error: 'Failed to send', details: err.message });
+        console.error('❌ Error sending message:', err);
+        res.status(500).json({ error: 'Failed to send message', details: err.message });
     }
+});
+
+// API: Check connection status
+app.get('/status/:userId', (req, res) => {
+    const { userId } = req.params;
+    const connected = activeSockets.has(userId);
+    const hasQr = qrCodes.has(userId);
+    
+    res.json({ 
+        connected,
+        has_qr: hasQr,
+        message: connected ? 'Connected' : (hasQr ? 'QR available' : 'Not connected')
+    });
+});
+
+// API: Health check
+app.get('/health', (req, res) => {
+    res.json({ 
+        status: 'healthy',
+        active_connections: activeSockets.size,
+        pending_qrs: qrCodes.size
+    });
 });
 
 // API: Display QR Code (HTML page)
