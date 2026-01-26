@@ -57,6 +57,7 @@ async def get_whatsapp_status():
 # Include feature routes
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 api_router.include_router(admin.router, prefix="/admin", tags=["Admin"])
+api_router.include_router(master.router, prefix="/master", tags=["Master"])
 api_router.include_router(wallet.router, prefix="/wallet", tags=["Wallet"])
 api_router.include_router(messages.router, prefix="/messages", tags=["Messages"])
 
