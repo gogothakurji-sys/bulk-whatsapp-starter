@@ -94,6 +94,20 @@ const AdminDashboard = ({ user, onLogout }) => {
     }
   };
 
+  const handleSendAdminMessage = async (e) => {
+    e.preventDefault();
+    if (!messageNumber || !message) return;
+    
+    try {
+      await sendMessage(messageNumber, message);
+      showAlert('Message sent successfully! ✅');
+      setMessageNumber('');
+      setMessage('');
+    } catch (err) {
+      showAlert(err.response?.data?.detail || 'Failed to send message', 'error');
+    }
+  };
+
   if (loading) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh' }}>
