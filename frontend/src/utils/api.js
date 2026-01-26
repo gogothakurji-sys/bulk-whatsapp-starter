@@ -42,6 +42,9 @@ export const getUsers = () => api.get('/admin/users');
 export const createUser = (username, password, phone, is_admin = false) =>
   api.post('/admin/create-user', { username, password, phone }, { params: { is_admin } });
 
+export const createMaster = (username, password, phone) =>
+  api.post('/admin/create-master', { username, password, phone });
+
 export const toggleBlock = (user_id) => api.post('/admin/toggle-block', null, { params: { user_id } });
 
 export const updateBalance = (user_id, amount, action) =>

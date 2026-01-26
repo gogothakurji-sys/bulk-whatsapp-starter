@@ -15,7 +15,9 @@ const AdminDashboard = ({ user, onLogout }) => {
   const [selectedUser, setSelectedUser] = useState(null);
   const [balanceAmount, setBalanceAmount] = useState('');
   const [newUser, setNewUser] = useState({ username: '', password: '', phone: '' });
+  const [newMaster, setNewMaster] = useState({ username: '', password: '', phone: '' });
   const [showCreateUser, setShowCreateUser] = useState(false);
+  const [showCreateMaster, setShowCreateMaster] = useState(false);
   const [bulkFile, setBulkFile] = useState(null);
   const [alert, setAlert] = useState(null);
 
