@@ -1,36 +1,38 @@
 const express = require('express');
 const makeWASocket = require('@whiskeysockets/baileys').default;
-const { useMultiFileAuthState, DisconnectReason, delay } = require('@whiskeysockets/baileys');
-const qrcode = require('qrcode-terminal');
+const { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
+const QRCode = require('qrcode');
 const pino = require('pino');
+const axios = require('axios');
 
 const app = express();
 app.use(express.json());
 
 let sock;
 let isConnected = false;
-let qrCodeData = null;
+let qrCodeImage = null;
 
 const logger = pino({ level: 'silent' });
+
+// Delay function for anti-ban
+const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 // Connect to WhatsApp
 async function connectToWhatsApp() {
     try {
         const { state, saveCreds } = await useMultiFileAuthState('./session');
+        const { version } = await fetchLatestBaileysVersion();
         
         sock = makeWASocket({
+            version,
             auth: state,
             printQRInTerminal: true,
             logger: logger,
             browser: ['WhatsApp Bulk Pro', 'Chrome', '10.0'],
-            connectTimeoutMs: 60000,
-            defaultQueryTimeoutMs: undefined,
-            keepAliveIntervalMs: 10000,
-            emitOwnEvents: true,
-            getMessage: async () => { return { conversation: 'Hi' } }
+            defaultQueryTimeoutMs: 60000,
         });
 
-        // Save credentials on update
+        // Save credentials
         sock.ev.on('creds.update', saveCreds);
 
         // Connection updates
@@ -38,31 +40,39 @@ async function connectToWhatsApp() {
             const { connection, lastDisconnect, qr } = update;
             
             if (qr) {
-                qrCodeData = qr;
                 console.log('\n========================================');
-                console.log('📱 WHATSAPP QR CODE - SCAN NOW!');
+                console.log('📱 SCAN WHATSAPP QR CODE NOW!');
                 console.log('========================================\n');
-                qrcode.generate(qr, { small: true });
-                console.log('\n========================================');
-                console.log('Open WhatsApp on your phone');
-                console.log('Go to: Settings → Linked Devices → Link a Device');
-                console.log('Scan the QR code above');
+                
+                // Generate QR as image for frontend
+                try {
+                    qrCodeImage = await QRCode.toDataURL(qr);
+                    console.log('✅ QR Code generated!');
+                    console.log('👉 Access at: http://localhost:3002/qr-display');
+                } catch (err) {
+                    console.log('⚠️  QR generation error:', err.message);
+                }
+                
+                console.log('\n📱 Steps to connect:');
+                console.log('   1. Open WhatsApp on your phone');
+                console.log('   2. Go to Settings → Linked Devices');
+                console.log('   3. Tap "Link a Device"');
+                console.log('   4. Scan QR from terminal or open: http://localhost:3002/qr-display');
                 console.log('========================================\n');
             }
             
             if (connection === 'close') {
-                const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-                console.log('⚠️  Connection closed.');
+                const statusCode = lastDisconnect?.error?.output?.statusCode;
+                const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
                 
-                if (lastDisconnect?.error?.output?.statusCode) {
-                    console.log('Status code:', lastDisconnect.error.output.statusCode);
-                }
+                console.log('⚠️  Connection closed. Code:', statusCode);
                 
                 if (shouldReconnect) {
                     console.log('🔄 Reconnecting in 5 seconds...');
                     setTimeout(() => connectToWhatsApp(), 5000);
                 } else {
-                    console.log('❌ Logged out. Please restart service and scan QR again.');
+                    console.log('❌ Logged out. Restart service to get new QR.');
+                    qrCodeImage = null;
                 }
                 isConnected = false;
             }
@@ -72,21 +82,15 @@ async function connectToWhatsApp() {
             }
             
             if (connection === 'open') {
-                console.log('\n✅✅✅ WhatsApp Connected Successfully! ✅✅✅\n');
-                console.log('🎉 You can now send messages!\n');
+                console.log('\n✅✅✅ WHATSAPP CONNECTED SUCCESSFULLY! ✅✅✅\n');
+                console.log('🎉 Ready to send messages!\n');
                 isConnected = true;
-                qrCodeData = null;
+                qrCodeImage = null;
             }
         });
 
-        // Handle messages
-        sock.ev.on('messages.upsert', () => {
-            // Just to keep connection alive
-        });
-
-        return sock;
     } catch (error) {
-        console.error('❌ Error in connectToWhatsApp:', error);
+        console.error('❌ Error:', error.message);
         setTimeout(() => connectToWhatsApp(), 5000);
     }
 }
@@ -99,18 +103,19 @@ app.post('/send-message', async (req, res) => {
         return res.status(400).json({ error: 'user_id, number & message required' });
     }
     
-    if (!isConnected) {
+    if (!isConnected || !sock) {
         return res.status(503).json({ 
             error: 'WhatsApp not connected', 
-            message: 'Please scan QR code first. Check logs: tail -f /var/log/supervisor/whatsapp.out.log' 
+            qr_url: 'http://localhost:3002/qr-display',
+            message: 'Please scan QR code first' 
         });
     }
 
     try {
         // Anti-ban delay
-        await delay(Math.floor(Math.random() * 3000) + 2000);
+        await delay(Math.floor(Math.random() * 2000) + 2000);
         
-        // Format WhatsApp JID
+        // Format number
         const jid = number.includes('@s.whatsapp.net') 
             ? number 
             : number.replace(/[^0-9]/g, '') + '@s.whatsapp.net';
@@ -118,78 +123,195 @@ app.post('/send-message', async (req, res) => {
         // Send message
         await sock.sendMessage(jid, { text: message });
         
-        // Notify backend to deduct balance
+        // Deduct balance
         try {
-            const axios = require('axios');
             await axios.post('http://localhost:8001/api/wallet/deduct', {
                 user_id: user_id,
                 amount: 1.0,
-                description: 'Message sent'
+                description: `Message to ${number}`
             });
-            console.log(`✅ Message sent to ${number}, balance deducted for user ${user_id}`);
+            console.log(`✅ Message sent to ${number} | User: ${user_id}`);
         } catch (err) {
-            console.log('⚠️  Balance deduction failed (message still sent):', err.message);
+            console.log(`⚠️  Balance deduction failed: ${err.message}`);
         }
         
         res.json({ status: 'sent', message: 'Message sent successfully ✅' });
     } catch (err) {
-        console.error('❌ Error sending message:', err);
-        res.status(500).json({ error: 'Failed to send message', details: err.message });
+        console.error('❌ Send error:', err.message);
+        res.status(500).json({ error: 'Failed to send', details: err.message });
     }
 });
 
-// API: Get QR Code (for frontend display)
-app.get('/qr', (req, res) => {
-    if (qrCodeData) {
-        res.json({ qr: qrCodeData, connected: false });
+// API: Display QR Code (HTML page)
+app.get('/qr-display', (req, res) => {
+    if (qrCodeImage) {
+        res.send(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>WhatsApp QR Code</title>
+                <style>
+                    body {
+                        font-family: Arial, sans-serif;
+                        display: flex;
+                        flex-direction: column;
+                        align-items: center;
+                        justify-content: center;
+                        min-height: 100vh;
+                        margin: 0;
+                        background: linear-gradient(135deg, #0056d2 0%, #ffd700 100%);
+                    }
+                    .container {
+                        background: white;
+                        padding: 2rem;
+                        border-radius: 1rem;
+                        box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+                        text-align: center;
+                    }
+                    h1 {
+                        color: #0056d2;
+                        margin-bottom: 1rem;
+                    }
+                    img {
+                        max-width: 400px;
+                        border: 5px solid #ffd700;
+                        border-radius: 1rem;
+                        padding: 1rem;
+                        background: white;
+                    }
+                    .steps {
+                        margin-top: 1.5rem;
+                        text-align: left;
+                        background: #f0f0f0;
+                        padding: 1rem;
+                        border-radius: 0.5rem;
+                    }
+                    .steps li {
+                        margin: 0.5rem 0;
+                    }
+                </style>
+            </head>
+            <body>
+                <div class="container">
+                    <h1>📱 Scan WhatsApp QR Code</h1>
+                    <img src="${qrCodeImage}" alt="WhatsApp QR Code"/>
+                    <div class="steps">
+                        <h3>Steps to connect:</h3>
+                        <ol>
+                            <li>Open WhatsApp on your phone</li>
+                            <li>Go to <strong>Settings → Linked Devices</strong></li>
+                            <li>Tap <strong>"Link a Device"</strong></li>
+                            <li>Scan this QR code</li>
+                        </ol>
+                    </div>
+                    <p style="margin-top: 1rem; color: #666;">
+                        Page will auto-refresh every 5 seconds
+                    </p>
+                </div>
+                <script>
+                    setTimeout(() => location.reload(), 5000);
+                </script>
+            </body>
+            </html>
+        `);
     } else if (isConnected) {
-        res.json({ connected: true, message: 'WhatsApp already connected' });
+        res.send(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>WhatsApp Connected</title>
+                <style>
+                    body {
+                        font-family: Arial;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        min-height: 100vh;
+                        background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+                        color: white;
+                        text-align: center;
+                    }
+                    h1 { font-size: 3rem; }
+                </style>
+            </head>
+            <body>
+                <div>
+                    <h1>✅ WhatsApp Connected!</h1>
+                    <p style="font-size: 1.5rem;">Ready to send messages</p>
+                </div>
+            </body>
+            </html>
+        `);
     } else {
-        res.json({ connected: false, message: 'Connecting... Please wait' });
+        res.send(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Waiting for QR</title>
+                <style>
+                    body {
+                        font-family: Arial;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        min-height: 100vh;
+                        background: linear-gradient(135deg, #6b7280 0%, #9ca3af 100%);
+                        color: white;
+                        text-align: center;
+                    }
+                </style>
+            </head>
+            <body>
+                <div>
+                    <h1>⏳ Generating QR Code...</h1>
+                    <p>Please wait, refreshing in 3 seconds...</p>
+                </div>
+                <script>
+                    setTimeout(() => location.reload(), 3000);
+                </script>
+            </body>
+            </html>
+        `);
     }
 });
 
-// API: Check connection status
+// API: Get QR as JSON
+app.get('/qr', (req, res) => {
+    if (qrCodeImage) {
+        res.json({ qr: qrCodeImage, connected: false });
+    } else if (isConnected) {
+        res.json({ connected: true, message: 'WhatsApp connected' });
+    } else {
+        res.json({ connected: false, message: 'Generating QR...' });
+    }
+});
+
+// API: Status
 app.get('/status', (req, res) => {
     res.json({ 
         connected: isConnected,
-        status: isConnected ? 'connected' : 'disconnected',
-        message: isConnected ? 'WhatsApp is connected' : 'Scan QR code to connect'
+        has_qr: !!qrCodeImage,
+        qr_url: qrCodeImage ? 'http://localhost:3002/qr-display' : null
     });
 });
 
-// API: Health check
+// API: Health
 app.get('/health', (req, res) => {
     res.json({ 
         status: 'healthy', 
-        whatsapp: isConnected ? 'connected' : 'disconnected',
-        service: 'running'
+        whatsapp: isConnected ? 'connected' : 'disconnected'
     });
 });
 
-// API: Disconnect (for testing)
-app.post('/disconnect', async (req, res) => {
-    if (sock) {
-        await sock.logout();
-        res.json({ message: 'Disconnected successfully' });
-    } else {
-        res.json({ message: 'Not connected' });
-    }
-});
+// Start
+console.log('\n🚀 WhatsApp Bulk Pro Service Starting...\n');
+connectToWhatsApp();
 
-// Start WhatsApp connection
-console.log('\n🚀 Starting WhatsApp Bulk Pro Service...\n');
-connectToWhatsApp().catch(err => {
-    console.error('❌ Fatal error:', err);
-});
-
-// Start Express server
 const PORT = 3002;
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`\n✅ WhatsApp Service running on port ${PORT}`);
-    console.log(`📡 Endpoints:`);
-    console.log(`   - GET  /status  - Check connection status`);
-    console.log(`   - GET  /qr      - Get QR code`);
-    console.log(`   - POST /send-message - Send WhatsApp message`);
-    console.log(`\n⏳ Waiting for WhatsApp connection...\n`);
+    console.log(`✅ Service running on port ${PORT}`);
+    console.log(`\n📡 Endpoints:`);
+    console.log(`   🌐 http://localhost:3002/qr-display - View QR Code`);
+    console.log(`   📊 http://localhost:3002/status - Connection status`);
+    console.log(`   📱 http://localhost:3002/send-message - Send message\n`);
 });
