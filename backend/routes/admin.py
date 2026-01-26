@@ -230,3 +230,30 @@ async def reset_password(user_id: str, new_password: str, authorization: Optiona
     await db.activity_logs.insert_one(activity_dict)
     
     return {"message": f"Password reset for {user['username']}"}
+
+@router.post("/toggle-whatsapp")
+async def toggle_whatsapp_access(user_id: str, allowed: bool, authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+    """Admin toggles WhatsApp permission for any user"""
+    admin = await require_admin(authorization, db)
+    
+    user = await db.users.find_one({"id": user_id})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    await db.users.update_one(
+        {"id": user_id},
+        {"$set": {"whatsapp_allowed": allowed}}
+    )
+    
+    # Log activity
+    activity = ActivityLog(
+        user_id=admin['id'],
+        action="toggle_whatsapp",
+        details=f"Admin {('enabled' if allowed else 'disabled')} WhatsApp for {user['username']}"
+    )
+    activity_dict = activity.model_dump()
+    activity_dict['timestamp'] = activity_dict['timestamp'].isoformat()
+    await db.activity_logs.insert_one(activity_dict)
+    
+    return {"message": f"WhatsApp {'enabled' if allowed else 'disabled'}"}
+
