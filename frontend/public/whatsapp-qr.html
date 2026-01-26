@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp QR Code - Scan Now</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #0056d2 0%, #ffd700 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            padding: 3rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            text-align: center;
+            max-width: 600px;
+            width: 100%;
+        }
+        
+        h1 {
+            color: #0056d2;
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .subtitle {
+            color: #6b7280;
+            font-size: 1.125rem;
+            margin-bottom: 2rem;
+        }
+        
+        #qr-container {
+            background: #f9fafb;
+            padding: 2rem;
+            border-radius: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        #qr-image {
+            max-width: 100%;
+            height: auto;
+            border: 5px solid #ffd700;
+            border-radius: 1rem;
+            background: white;
+            padding: 1rem;
+        }
+        
+        .loading {
+            padding: 3rem;
+            color: #6b7280;
+        }
+        
+        .spinner {
+            border: 4px solid #e5e7eb;
+            border-top: 4px solid #0056d2;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 1rem;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .steps {
+            background: #f0f0f0;
+            padding: 1.5rem;
+            border-radius: 0.75rem;
+            text-align: left;
+            margin-bottom: 1.5rem;
+        }
+        
+        .steps h3 {
+            color: #0056d2;
+            margin-bottom: 1rem;
+            font-size: 1.25rem;
+        }
+        
+        .steps ol {
+            padding-left: 1.5rem;
+        }
+        
+        .steps li {
+            margin: 0.75rem 0;
+            line-height: 1.6;
+        }
+        
+        .connected {
+            background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+            color: white;
+            padding: 3rem;
+            border-radius: 1rem;
+        }
+        
+        .connected h2 {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+        
+        .status {
+            margin-top: 1rem;
+            padding: 1rem;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 0.5rem;
+            color: white;
+            font-size: 0.875rem;
+        }
+        
+        .refresh-info {
+            color: #6b7280;
+            font-size: 0.875rem;
+            margin-top: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📱 WhatsApp Bulk Pro</h1>
+        <p class="subtitle">Scan QR Code to Connect</p>
+        
+        <div id="content">
+            <div class="loading">
+                <div class="spinner"></div>
+                <p>Loading QR Code...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const BACKEND_URL = window.location.origin;
+        const API_URL = `${BACKEND_URL}/api/whatsapp/qr`;
+        
+        async function checkWhatsAppStatus() {
+            try {
+                const response = await fetch(API_URL);
+                const data = await response.json();
+                
+                const contentDiv = document.getElementById('content');
+                
+                if (data.connected) {
+                    contentDiv.innerHTML = `
+                        <div class="connected">
+                            <h2>✅</h2>
+                            <h2>WhatsApp Connected!</h2>
+                            <p style="font-size: 1.5rem; opacity: 0.9;">Ready to send messages</p>
+                        </div>
+                    `;
+                } else if (data.qr) {
+                    contentDiv.innerHTML = `
+                        <div id="qr-container">
+                            <img id="qr-image" src="${data.qr}" alt="WhatsApp QR Code" />
+                        </div>
+                        
+                        <div class="steps">
+                            <h3>Steps to connect:</h3>
+                            <ol>
+                                <li>Open <strong>WhatsApp</strong> on your phone</li>
+                                <li>Go to <strong>Settings → Linked Devices</strong></li>
+                                <li>Tap <strong>"Link a Device"</strong></li>
+                                <li>Scan this QR code</li>
+                            </ol>
+                        </div>
+                        
+                        <div class="status">
+                            🔄 Auto-refreshing every 5 seconds
+                        </div>
+                    `;
+                } else {
+                    contentDiv.innerHTML = `
+                        <div class="loading">
+                            <div class="spinner"></div>
+                            <p>Generating QR Code...</p>
+                            <p class="refresh-info">Please wait...</p>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('content').innerHTML = `
+                    <div class="loading">
+                        <p style="color: #ef4444;">❌ Unable to load QR Code</p>
+                        <p class="refresh-info">Please check if services are running</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // Initial check
+        checkWhatsAppStatus();
+        
+        // Auto-refresh every 5 seconds
+        setInterval(checkWhatsAppStatus, 5000);
+    </script>
+</body>
+</html>
