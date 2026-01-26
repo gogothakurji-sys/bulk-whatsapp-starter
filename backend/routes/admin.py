@@ -18,12 +18,58 @@ async def get_db():
     return db
 
 @router.get("/users")
-async def list_users(admin: dict = Depends(verify_admin), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def list_users(authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+    admin = await require_admin(authorization, db)
     users = await db.users.find({}, {"_id": 0, "password_hash": 0, "two_fa_secret": 0}).to_list(1000)
     return users
 
+@router.post("/create-master")
+async def create_master(
+    user_data: UserCreate,
+    authorization: Optional[str] = Header(None),
+    db: AsyncIOMotorDatabase = Depends(get_db)
+):
+    """Admin creates a new master"""
+    admin = await require_admin(authorization, db)
+    
+    # Check if username exists
+    existing = await db.users.find_one({"username": user_data.username})
+    if existing:
+        raise HTTPException(status_code=400, detail="Username already exists")
+    
+    # Create master
+    master = User(
+        username=user_data.username,
+        phone=user_data.phone,
+        password_hash=hash_password(user_data.password),
+        role="master",
+        parent_id=admin['id'],  # Link to admin
+        balance=0.0,  # Default ₹0
+        status="active",
+        whatsapp_allowed=False,  # Masters don't use WhatsApp
+        whatsapp_connected=False
+    )
+    
+    master_dict = master.model_dump()
+    master_dict['created_at'] = master_dict['created_at'].isoformat()
+    
+    await db.users.insert_one(master_dict)
+    
+    # Log activity
+    activity = ActivityLog(
+        user_id=admin['id'],
+        action="create_master",
+        details=f"Admin created master {master.username}"
+    )
+    activity_dict = activity.model_dump()
+    activity_dict['timestamp'] = activity_dict['timestamp'].isoformat()
+    await db.activity_logs.insert_one(activity_dict)
+    
+    return {"message": "Master created successfully", "master_id": master.id}
+
 @router.post("/create-user")
-async def create_user(user_data: UserCreate, is_admin: bool = False, admin: dict = Depends(verify_admin), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def create_user(user_data: UserCreate, is_admin: bool = False, authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+    admin = await require_admin(authorization, db)
     # Check if username exists
     existing = await db.users.find_one({"username": user_data.username})
     if existing:
