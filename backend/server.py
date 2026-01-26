@@ -35,6 +35,25 @@ async def root():
 async def health():
     return {"status": "healthy", "database": "connected"}
 
+# WhatsApp QR Code Proxy
+@api_router.get("/whatsapp/qr")
+async def get_whatsapp_qr():
+    """Proxy endpoint to get WhatsApp QR code from Node.js service"""
+    try:
+        response = requests.get("http://localhost:3002/qr", timeout=5)
+        return response.json()
+    except Exception as e:
+        return {"connected": False, "error": str(e), "message": "WhatsApp service not reachable"}
+
+@api_router.get("/whatsapp/status")
+async def get_whatsapp_status():
+    """Get WhatsApp connection status"""
+    try:
+        response = requests.get("http://localhost:3002/status", timeout=5)
+        return response.json()
+    except Exception as e:
+        return {"connected": False, "error": str(e)}
+
 # Include feature routes
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 api_router.include_router(admin.router, prefix="/admin", tags=["Admin"])
