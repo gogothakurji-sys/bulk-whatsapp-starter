@@ -52,11 +52,17 @@ const UserDashboard = ({ user, onLogout }) => {
     e.preventDefault();
     setLoading(true);
     try {
-      await sendMessage(number, message);
+      const response = await sendMessage(number, message);
       showAlert('Message sent successfully! ✅');
       setNumber('');
       setMessage('');
-      fetchData();
+      
+      // Update balance immediately from response
+      if (response.data.balance !== undefined) {
+        setBalance(response.data.balance);
+      }
+      
+      fetchData(); // Refresh all data
     } catch (err) {
       showAlert(err.response?.data?.detail || 'Failed to send message', 'error');
     } finally {
