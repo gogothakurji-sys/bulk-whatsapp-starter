@@ -8,7 +8,10 @@ const AdminDashboard = ({ user, onLogout }) => {
   const [users, setUsers] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  
   const [message, setMessage] = useState('');
+  const [messageNumber, setMessageNumber] = useState('');
+  
   const [selectedUser, setSelectedUser] = useState(null);
   const [balanceAmount, setBalanceAmount] = useState('');
   const [newUser, setNewUser] = useState({ username: '', password: '', phone: '' });
