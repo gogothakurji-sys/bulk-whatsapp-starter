@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { getUsers, toggleBlock, updateBalance, getDashboardStats, createUser, resetPassword } from '../utils/api';
+import { getUsers, toggleBlock, updateBalance, getDashboardStats, createUser, createMaster, resetPassword } from '../utils/api';
 import { sendMessage, bulkSendMessages } from '../utils/api';
 import WhatsAppConnect from './WhatsAppConnect.jsx';
 import '../theme.css';
