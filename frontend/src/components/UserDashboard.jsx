@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { getBalance, getWalletLogs, sendMessage, getMessageHistory, scheduleMessage, getScheduledMessages, bulkSendMessages, enable2FA, verify2FA } from '../utils/api';
+import WhatsAppConnect from './WhatsAppConnect.jsx';
 import '../theme.css';
 
 const UserDashboard = ({ user, onLogout }) => {
@@ -139,6 +140,9 @@ const UserDashboard = ({ user, onLogout }) => {
       )}
 
       <div style={{ padding: '2rem' }}>
+        {/* WhatsApp Connection Status */}
+        <WhatsAppConnect />
+
         {/* Balance Card */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
           <div className="stats-card">
