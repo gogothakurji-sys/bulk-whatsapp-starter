@@ -129,7 +129,8 @@ async def toggle_block(user_id: str, authorization: Optional[str] = Header(None)
     return {"username": user['username'], "status": new_status}
 
 @router.post("/update-balance")
-async def update_balance(update: WalletUpdate, admin: dict = authorization=Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def update_balance(update: WalletUpdate, authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+    admin = await require_admin(authorization, db)
     user = await db.users.find_one({"id": update.user_id})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
