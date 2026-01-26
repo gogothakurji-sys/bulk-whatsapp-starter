@@ -362,6 +362,15 @@ const AdminDashboard = ({ user, onLogout }) => {
                         >
                           Balance
                         </button>
+                        {u.role === 'user' && (
+                          <button
+                            className={u.whatsapp_allowed ? "btn-secondary" : "btn-primary"}
+                            style={{ fontSize: '0.75rem', padding: '0.5rem 1rem' }}
+                            onClick={() => handleToggleWhatsAppAccess(u.id, u.whatsapp_allowed)}
+                          >
+                            {u.whatsapp_allowed ? 'Disable WA' : 'Enable WA'}
+                          </button>
+                        )}
                       </div>
                       {selectedUser === u.id && (
                         <div style={{ marginTop: '0.5rem', display: 'flex', gap: '0.5rem' }}>
