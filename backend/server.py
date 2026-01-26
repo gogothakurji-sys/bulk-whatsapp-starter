@@ -10,7 +10,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 import requests
 
 # Import routes
-from routes import auth, admin, wallet, messages, master
+from routes import auth, admin, wallet, messages, master, whatsapp
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -60,6 +60,7 @@ api_router.include_router(admin.router, prefix="/admin", tags=["Admin"])
 api_router.include_router(master.router, prefix="/master", tags=["Master"])
 api_router.include_router(wallet.router, prefix="/wallet", tags=["Wallet"])
 api_router.include_router(messages.router, prefix="/messages", tags=["Messages"])
+api_router.include_router(whatsapp.router, prefix="/whatsapp", tags=["WhatsApp"])
 
 # Include the router in the main app
 app.include_router(api_router)
