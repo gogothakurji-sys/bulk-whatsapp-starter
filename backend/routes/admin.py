@@ -175,7 +175,8 @@ async def update_balance(update: WalletUpdate, authorization: Optional[str] = He
     return {"balance": new_balance, "message": f"Balance {update.action}ed successfully"}
 
 @router.get("/stats")
-async def get_dashboard_stats(admin: dict = authorization=Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+async def get_dashboard_stats(authorization: Optional[str] = Header(None), db: AsyncIOMotorDatabase = Depends(get_db)):
+    admin = await require_admin(authorization, db)
     from datetime import datetime, timedelta
     
     total_users = await db.users.count_documents({})
