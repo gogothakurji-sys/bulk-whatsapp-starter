@@ -9,26 +9,13 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from models import UserResponse, WalletUpdate, WalletLog, DashboardStats, UserCreate, User, ActivityLog
 from utils import verify_token, hash_password
+from rbac import require_admin, get_user_hierarchy
 
 router = APIRouter()
 
 async def get_db():
     from server import db
     return db
-
-async def verify_admin(authorization: Optional[str] = Header(None)):
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="Not authenticated")
-    
-    token = authorization.replace("Bearer ", "")
-    payload = verify_token(token)
-    if not payload:
-        raise HTTPException(status_code=401, detail="Invalid token")
-    
-    if not payload.get('is_admin'):
-        raise HTTPException(status_code=403, detail="Admin access required")
-    
-    return payload
 
 @router.get("/users")
 async def list_users(admin: dict = Depends(verify_admin), db: AsyncIOMotorDatabase = Depends(get_db)):
